@@ -1,0 +1,11 @@
+{
+  "name": "wisermerchant-billing",
+  "version": "1.0.0",
+  "description": "Billing, inventory, purchases, and GST tax invoicing web app for Wiser Merchant Imports And Exports Pvt. Ltd.",
+  "scripts": {
+    "dev": "node scripts/server.js",
+    "start": "node scripts/server.js",
+    "build": "node scripts/build.js"
+  },
+  "private": true
+}
