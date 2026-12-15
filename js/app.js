@@ -76,25 +76,38 @@ function getBillSupplyCode(bill) {
 }
 
 function numberToIndianWords(num) {
-    const amount = Math.round(Number(num) || 0);
-    if (amount === 0) return 'Zero Rupees Only';
+    const numeric = Number(num) || 0;
+    const rupees = Math.floor(Math.abs(numeric));
+    const paise = Math.round((Math.abs(numeric) - rupees) * 100);
+    if (rupees === 0 && paise === 0) return 'Zero Rupees Only';
+
     const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
-        'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Thirteen', 'Eighteen', 'Nineteen'];
-    ones[17] = 'Seventeen';
+        'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
     const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
     const twoDigits = (n) => n < 20 ? ones[n] : tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : '');
-    const threeDigits = (n) => (n >= 100 ? ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' : '') : '') + twoDigits(n % 100);
+    const convertInt = (val) => {
+        if (val === 0) return 'Zero';
+        let n = val;
+        const parts = [];
+        const crore = Math.floor(n / 10000000); n %= 10000000;
+        const lakh = Math.floor(n / 100000); n %= 100000;
+        const thousand = Math.floor(n / 1000); n %= 1000;
+        const hundred = Math.floor(n / 100);
+        const rem = n % 100;
+        if (crore) parts.push(convertInt(crore) + ' Crore');
+        if (lakh) parts.push(twoDigits(lakh) + ' Lakh');
+        if (thousand) parts.push(twoDigits(thousand) + ' Thousand');
+        if (hundred) parts.push(ones[hundred] + ' Hundred');
+        if (rem) {
+            if (parts.length > 0) parts.push('and ' + twoDigits(rem));
+            else parts.push(twoDigits(rem));
+        }
+        return parts.join(' ');
+    };
 
-    let n = amount;
-    const parts = [];
-    const crore = Math.floor(n / 10000000); n %= 10000000;
-    const lakh = Math.floor(n / 100000); n %= 100000;
-    const thousand = Math.floor(n / 1000); n %= 1000;
-    if (crore) parts.push(threeDigits(crore) + ' Crore');
-    if (lakh) parts.push(twoDigits(lakh) + ' Lakh');
-    if (thousand) parts.push(twoDigits(thousand) + ' Thousand');
-    if (n) parts.push(threeDigits(n));
-    return `Rupees ${parts.join(' ')} Only`;
+    const rupeeText = rupees > 0 ? `Rupees ${convertInt(rupees)}` : '';
+    const paiseText = paise > 0 ? `${rupees > 0 ? ' and ' : ''}${twoDigits(paise)} Paise` : '';
+    return `${rupeeText}${paiseText} Only`;
 }
 
 window.appState = appState;
@@ -2023,27 +2036,23 @@ function showBillPreview(bill, items) {
         const subtotal = bill.subtotal;
         const finalAmount = bill.final_amount;
         const discount = subtotal - finalAmount;
+        const amountInWords = numberToIndianWords(finalAmount);
 
-        let totalsHtml = '';
-        totalsHtml += `<div class="a4-totals-row"><span>Total Taxable Amount</span><span>₹${totalBaseAmount.toFixed(2)}</span></div>`;
+        let taxRowsHtml = `<div class="a4-totals-row"><span>Total Taxable Amount</span><span>₹${totalBaseAmount.toFixed(2)}</span></div>`;
         if (supplyInfo.isInterState) {
-            totalsHtml += `<div class="a4-totals-row"><span>IGST (5%)</span><span>₹${totalIgst.toFixed(2)}</span></div>`;
+            taxRowsHtml += `<div class="a4-totals-row"><span>IGST (5%)</span><span>₹${totalIgst.toFixed(2)}</span></div>`;
         } else {
-            totalsHtml += `
+            taxRowsHtml += `
                 <div class="a4-totals-row"><span>CGST (2.5%)</span><span>₹${totalCgst.toFixed(2)}</span></div>
                 <div class="a4-totals-row"><span>SGST (2.5%)</span><span>₹${totalSgst.toFixed(2)}</span></div>
             `;
         }
         if (discount > 0) {
-            totalsHtml += `
+            taxRowsHtml += `
                 <div class="a4-totals-row"><span>Subtotal (MRP)</span><span>₹${subtotal.toFixed(2)}</span></div>
                 <div class="a4-totals-row" style="color:#dc2626;"><span>Discount</span><span>-₹${discount.toFixed(2)}</span></div>
             `;
         }
-        totalsHtml += `
-            <div class="a4-totals-row grand-total"><span>Grand Total</span><span>₹${finalAmount.toFixed(2)}</span></div>
-            <div style="font-size:11px; color:#475569; margin-top:4px; text-align:right;"><strong>Amount in Words:</strong> ${numberToIndianWords(finalAmount)}</div>
-        `;
 
         html = `
         <style>
@@ -2158,32 +2167,117 @@ function showBillPreview(bill, items) {
                 word-wrap: break-word;
             }
             .a4-table tbody tr:nth-child(even) { background: #f9fafb; }
-            .a4-totals-section {
-                width: 360px;
-                margin-left: auto;
-                margin-top: 6px;
-                border-top: 1px solid #ddd;
+            .a4-bottom-box {
+                display: grid;
+                grid-template-columns: 1.15fr 1fr;
+                border: 1.5px solid #334155;
+                border-radius: 4px;
+                margin-top: 8px;
+                background: #fff;
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            .a4-bottom-left {
+                padding: 12px 14px;
+                border-right: 1.5px solid #334155;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                gap: 10px;
+            }
+            .a4-words-label {
+                font-size: 10.5px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.6px;
+                color: #475569;
+                margin-bottom: 4px;
+            }
+            .a4-words-value {
+                font-size: 13px;
+                font-weight: 700;
+                color: #0f172a;
+                line-height: 1.45;
+            }
+            .a4-bottom-meta {
+                font-size: 10.5px;
+                color: #64748b;
+                border-top: 1px dashed #cbd5e1;
                 padding-top: 8px;
+                line-height: 1.4;
+            }
+            .a4-bottom-right {
+                display: flex;
+                flex-direction: column;
+            }
+            .a4-tax-breakdown {
+                padding: 9px 14px;
+                border-bottom: 1px solid #cbd5e1;
             }
             .a4-totals-row {
                 display: flex;
                 justify-content: space-between;
-                padding: 3px 0;
-                font-size: 12.5px;
+                padding: 2.5px 0;
+                font-size: 12px;
+                color: #334155;
             }
-            .a4-totals-row.grand-total {
+            .a4-grand-total-bar {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 10px 14px;
+                background: #f8fafc;
+                border-bottom: 1.5px solid #334155;
                 font-size: 16px;
-                font-weight: 700;
+                font-weight: 800;
                 color: #000;
-                border-top: 2px solid #000;
-                margin-top: 8px;
-                padding-top: 8px;
+            }
+            .a4-receiver-sign {
+                padding: 10px 14px 12px 14px;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                min-height: 86px;
+                flex: 1;
+            }
+            .a4-receiver-label {
+                font-size: 10.5px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.6px;
+                color: #475569;
+            }
+            .a4-receiver-space {
+                height: 44px;
+            }
+            .a4-receiver-line {
+                border-top: 1px dashed #64748b;
+                padding-top: 4px;
+                font-size: 10.5px;
+                color: #475569;
+                text-align: right;
             }
             .a4-signatory {
-                margin-top: 24px;
+                margin-top: 18px;
                 text-align: right;
                 font-size: 11.5px;
                 color: #333;
+            }
+            @media screen and (max-width: 640px) {
+                .a4-bottom-box {
+                    grid-template-columns: 1fr;
+                }
+                .a4-bottom-left {
+                    border-right: none;
+                    border-bottom: 1.5px solid #334155;
+                }
+            }
+            .receipt-a4.pdf-exporting .a4-bottom-box {
+                grid-template-columns: 1.15fr 1fr !important;
+            }
+            .receipt-a4.pdf-exporting .a4-bottom-left {
+                border-right: 1.5px solid #334155 !important;
+                border-bottom: none !important;
             }
             .a4-footer {
                 margin-top: 24px;
@@ -2253,9 +2347,16 @@ function showBillPreview(bill, items) {
                     page-break-inside: avoid !important;
                     break-inside: avoid !important;
                 }
-                .a4-totals-section, .a4-footer, .a4-signatory {
+                .a4-bottom-box, .a4-footer, .a4-signatory {
                     page-break-inside: avoid !important;
                     break-inside: avoid !important;
+                }
+                .a4-bottom-box {
+                    grid-template-columns: 1.15fr 1fr !important;
+                }
+                .a4-bottom-left {
+                    border-right: 1.5px solid #334155 !important;
+                    border-bottom: none !important;
                 }
                 @page {
                     size: A4 portrait;
@@ -2386,8 +2487,32 @@ function showBillPreview(bill, items) {
                 </tbody>
             </table>
 
-            <div class="a4-totals-section">
-                ${totalsHtml}
+            <div class="a4-bottom-box">
+                <div class="a4-bottom-left">
+                    <div>
+                        <div class="a4-words-label">Amount in Words</div>
+                        <div class="a4-words-value">${amountInWords}</div>
+                    </div>
+                    <div class="a4-bottom-meta">
+                        <div><strong>Supplier:</strong> ${storeName}</div>
+                        <div><strong>GSTIN:</strong> ${storeGstin}</div>
+                        <div><strong>Declaration:</strong> Goods once sold will be subject to Hyderabad jurisdiction. E. &amp; O.E.</div>
+                    </div>
+                </div>
+                <div class="a4-bottom-right">
+                    <div class="a4-tax-breakdown">
+                        ${taxRowsHtml}
+                    </div>
+                    <div class="a4-grand-total-bar">
+                        <span>GRAND TOTAL</span>
+                        <span>₹${Number(finalAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                    <div class="a4-receiver-sign">
+                        <div class="a4-receiver-label">Receiver Signature</div>
+                        <div class="a4-receiver-space"></div>
+                        <div class="a4-receiver-line">Signature with Date &amp; Stamp</div>
+                    </div>
+                </div>
             </div>
 
             <div class="a4-signatory">
@@ -2634,6 +2759,13 @@ function showBillPreview(bill, items) {
                 <span>Mode: ${bill.payment_mode}</span>
                 <span>Billed By: ${billedByName}</span>
               </div>
+              <div style="font-size: 10px; margin-top: 4px;">
+                <strong>Amt in Words:</strong> ${numberToIndianWords(finalAmount)}
+              </div>
+              <div style="margin-top: 10px; border-top: 1px dashed #999; padding-top: 4px; display: flex; justify-content: space-between; font-size: 10px;">
+                <span>Receiver Sign:</span>
+                <span>_________________</span>
+              </div>
               ${bill.customer_address ? `<div style="font-size: 11px; text-align: right; margin-top: 4px; white-space: pre-wrap; line-height: 1.2;">Address:<br>${bill.customer_address}</div>` : ''}
 
               <br>
@@ -2692,6 +2824,7 @@ async function downloadBillPdf() {
         try {
             showToast('Generating PDF...');
             const isA4 = target.classList.contains('receipt-a4');
+            if (isA4) target.classList.add('pdf-exporting');
             await window.html2pdf()
                 .set({
                     margin: isA4 ? [6, 6, 6, 6] : [2, 2, 2, 2],
@@ -2710,6 +2843,8 @@ async function downloadBillPdf() {
             return;
         } catch (err) {
             console.warn('html2pdf failed, falling back to browser print:', err);
+        } finally {
+            target.classList.remove('pdf-exporting');
         }
     }
     printBill();
