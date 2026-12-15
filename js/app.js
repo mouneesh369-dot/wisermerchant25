@@ -2167,52 +2167,35 @@ function showBillPreview(bill, items) {
                 word-wrap: break-word;
             }
             .a4-table tbody tr:nth-child(even) { background: #f9fafb; }
-            .a4-bottom-box {
-                display: grid;
-                grid-template-columns: 1.15fr 1fr;
+            .a4-summary-table {
+                width: 100%;
+                border-collapse: collapse;
                 border: 1.5px solid #334155;
-                border-radius: 4px;
                 margin-top: 8px;
                 background: #fff;
+                table-layout: fixed;
                 page-break-inside: avoid;
                 break-inside: avoid;
             }
-            .a4-bottom-left {
-                padding: 12px 14px;
-                border-right: 1.5px solid #334155;
-                display: flex;
-                flex-direction: column;
-                justify-content: space-between;
-                gap: 10px;
+            .a4-summary-table td {
+                padding: 10px 14px;
+                vertical-align: top;
+                border: none;
             }
-            .a4-words-label {
-                font-size: 10.5px;
-                font-weight: 700;
-                text-transform: uppercase;
-                letter-spacing: 0.6px;
+            .a4-summary-left {
+                width: 54%;
+                border-right: 1.5px solid #334155 !important;
+            }
+            .a4-summary-right {
+                width: 46%;
+            }
+            .a4-meta-cell {
+                font-size: 11px;
                 color: #475569;
-                margin-bottom: 4px;
+                line-height: 1.5;
             }
-            .a4-words-value {
-                font-size: 13px;
-                font-weight: 700;
-                color: #0f172a;
-                line-height: 1.45;
-            }
-            .a4-bottom-meta {
-                font-size: 10.5px;
-                color: #64748b;
-                border-top: 1px dashed #cbd5e1;
-                padding-top: 8px;
-                line-height: 1.4;
-            }
-            .a4-bottom-right {
-                display: flex;
-                flex-direction: column;
-            }
-            .a4-tax-breakdown {
-                padding: 9px 14px;
-                border-bottom: 1px solid #cbd5e1;
+            .a4-tax-cell {
+                padding: 8px 14px !important;
             }
             .a4-totals-row {
                 display: flex;
@@ -2221,24 +2204,50 @@ function showBillPreview(bill, items) {
                 font-size: 12px;
                 color: #334155;
             }
-            .a4-grand-total-bar {
+            .a4-highlight-row {
+                background: #f8fafc;
+            }
+            .a4-highlight-row td {
+                border-top: 1.5px solid #334155 !important;
+                border-bottom: 1.5px solid #334155 !important;
+                vertical-align: middle !important;
+                padding: 10px 14px !important;
+            }
+            .a4-words-label {
+                font-size: 10.5px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.6px;
+                color: #475569;
+                margin-bottom: 3px;
+            }
+            .a4-words-value {
+                font-size: 12.5px;
+                font-weight: 700;
+                color: #0f172a;
+                line-height: 1.4;
+            }
+            .a4-grand-total-wrap {
                 display: flex;
                 justify-content: space-between;
                 align-items: center;
-                padding: 10px 14px;
-                background: #f8fafc;
-                border-bottom: 1.5px solid #334155;
+                gap: 8px;
                 font-size: 16px;
                 font-weight: 800;
                 color: #000;
             }
-            .a4-receiver-sign {
-                padding: 10px 14px 12px 14px;
+            .a4-sign-cell {
+                padding: 10px 14px 12px 14px !important;
+            }
+            .a4-sign-box {
                 display: flex;
                 flex-direction: column;
                 justify-content: space-between;
-                min-height: 86px;
-                flex: 1;
+                min-height: 88px;
+            }
+            .a4-sign-header {
+                font-size: 11px;
+                color: #334155;
             }
             .a4-receiver-label {
                 font-size: 10.5px;
@@ -2247,37 +2256,62 @@ function showBillPreview(bill, items) {
                 letter-spacing: 0.6px;
                 color: #475569;
             }
-            .a4-receiver-space {
-                height: 44px;
+            .a4-sign-space {
+                height: 46px;
             }
-            .a4-receiver-line {
+            .a4-sign-line {
                 border-top: 1px dashed #64748b;
                 padding-top: 4px;
                 font-size: 10.5px;
                 color: #475569;
-                text-align: right;
             }
-            .a4-signatory {
-                margin-top: 18px;
+            .a4-sign-line.right {
                 text-align: right;
-                font-size: 11.5px;
-                color: #333;
             }
             @media screen and (max-width: 640px) {
-                .a4-bottom-box {
-                    grid-template-columns: 1fr;
+                .a4-summary-table,
+                .a4-summary-table tbody,
+                .a4-summary-table tr,
+                .a4-summary-table td {
+                    display: block;
+                    width: 100% !important;
                 }
-                .a4-bottom-left {
-                    border-right: none;
-                    border-bottom: 1.5px solid #334155;
+                .a4-summary-left {
+                    border-right: none !important;
+                    border-bottom: 1px solid #cbd5e1 !important;
+                }
+                .a4-highlight-row td {
+                    border-bottom: none !important;
+                }
+                .a4-highlight-row td.a4-summary-right {
+                    border-top: 1px solid #cbd5e1 !important;
+                    border-bottom: 1.5px solid #334155 !important;
                 }
             }
-            .receipt-a4.pdf-exporting .a4-bottom-box {
-                grid-template-columns: 1.15fr 1fr !important;
+            .receipt-a4.pdf-exporting .a4-summary-table {
+                display: table !important;
+                width: 100% !important;
             }
-            .receipt-a4.pdf-exporting .a4-bottom-left {
+            .receipt-a4.pdf-exporting .a4-summary-table tbody {
+                display: table-row-group !important;
+            }
+            .receipt-a4.pdf-exporting .a4-summary-table tr {
+                display: table-row !important;
+            }
+            .receipt-a4.pdf-exporting .a4-summary-table td {
+                display: table-cell !important;
+            }
+            .receipt-a4.pdf-exporting .a4-summary-left {
+                width: 54% !important;
                 border-right: 1.5px solid #334155 !important;
                 border-bottom: none !important;
+            }
+            .receipt-a4.pdf-exporting .a4-summary-right {
+                width: 46% !important;
+            }
+            .receipt-a4.pdf-exporting .a4-highlight-row td {
+                border-top: 1.5px solid #334155 !important;
+                border-bottom: 1.5px solid #334155 !important;
             }
             .a4-footer {
                 margin-top: 24px;
@@ -2347,16 +2381,34 @@ function showBillPreview(bill, items) {
                     page-break-inside: avoid !important;
                     break-inside: avoid !important;
                 }
-                .a4-bottom-box, .a4-footer, .a4-signatory {
+                .a4-summary-table, .a4-footer {
                     page-break-inside: avoid !important;
                     break-inside: avoid !important;
                 }
-                .a4-bottom-box {
-                    grid-template-columns: 1.15fr 1fr !important;
+                .a4-summary-table {
+                    display: table !important;
+                    width: 100% !important;
                 }
-                .a4-bottom-left {
+                .a4-summary-table tbody {
+                    display: table-row-group !important;
+                }
+                .a4-summary-table tr {
+                    display: table-row !important;
+                }
+                .a4-summary-table td {
+                    display: table-cell !important;
+                }
+                .a4-summary-left {
+                    width: 54% !important;
                     border-right: 1.5px solid #334155 !important;
                     border-bottom: none !important;
+                }
+                .a4-summary-right {
+                    width: 46% !important;
+                }
+                .a4-highlight-row td {
+                    border-top: 1.5px solid #334155 !important;
+                    border-bottom: 1.5px solid #334155 !important;
                 }
                 @page {
                     size: A4 portrait;
@@ -2487,38 +2539,48 @@ function showBillPreview(bill, items) {
                 </tbody>
             </table>
 
-            <div class="a4-bottom-box">
-                <div class="a4-bottom-left">
-                    <div>
-                        <div class="a4-words-label">Amount in Words</div>
-                        <div class="a4-words-value">${amountInWords}</div>
-                    </div>
-                    <div class="a4-bottom-meta">
-                        <div><strong>Supplier:</strong> ${storeName}</div>
-                        <div><strong>GSTIN:</strong> ${storeGstin}</div>
-                        <div><strong>Declaration:</strong> Goods once sold will be subject to Hyderabad jurisdiction. E. &amp; O.E.</div>
-                    </div>
-                </div>
-                <div class="a4-bottom-right">
-                    <div class="a4-tax-breakdown">
-                        ${taxRowsHtml}
-                    </div>
-                    <div class="a4-grand-total-bar">
-                        <span>GRAND TOTAL</span>
-                        <span>₹${Number(finalAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                    </div>
-                    <div class="a4-receiver-sign">
-                        <div class="a4-receiver-label">Receiver Signature</div>
-                        <div class="a4-receiver-space"></div>
-                        <div class="a4-receiver-line">Signature with Date &amp; Stamp</div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="a4-signatory">
-                <div>For <strong>${storeName}</strong></div>
-                <div style="margin-top: 28px; font-size: 11px; color: #555;">Authorised Signatory</div>
-            </div>
+            <table class="a4-summary-table">
+                <tbody>
+                    <tr>
+                        <td class="a4-summary-left a4-meta-cell">
+                            <div><strong>Supplier:</strong> ${storeName}</div>
+                            <div><strong>GSTIN:</strong> ${storeGstin}</div>
+                            <div><strong>Declaration:</strong> Goods once sold will be subject to Hyderabad jurisdiction. E. &amp; O.E.</div>
+                        </td>
+                        <td class="a4-summary-right a4-tax-cell">
+                            ${taxRowsHtml}
+                        </td>
+                    </tr>
+                    <tr class="a4-highlight-row">
+                        <td class="a4-summary-left">
+                            <div class="a4-words-label">Amount in Words</div>
+                            <div class="a4-words-value">${amountInWords}</div>
+                        </td>
+                        <td class="a4-summary-right">
+                            <div class="a4-grand-total-wrap">
+                                <span>GRAND TOTAL</span>
+                                <span>₹${Number(finalAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="a4-summary-left a4-sign-cell">
+                            <div class="a4-sign-box">
+                                <div class="a4-sign-header">For <strong>${storeName}</strong></div>
+                                <div class="a4-sign-space"></div>
+                                <div class="a4-sign-line">Authorised Signatory</div>
+                            </div>
+                        </td>
+                        <td class="a4-summary-right a4-sign-cell">
+                            <div class="a4-sign-box">
+                                <div class="a4-receiver-label">Receiver Signature</div>
+                                <div class="a4-sign-space"></div>
+                                <div class="a4-sign-line right">Signature with Date &amp; Stamp</div>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
 
             ${billNote ? `<div class="a4-footer" style="text-align:left;">${parseBillNoteMarkdown(billNote)}</div>` : ''}
         </div>
