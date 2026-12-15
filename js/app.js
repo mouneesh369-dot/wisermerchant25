@@ -2116,27 +2116,72 @@ function showBillPreview(bill, items) {
             }
             .a4-meta {
                 display: grid;
-                grid-template-columns: 1fr auto 1fr;
+                grid-template-columns: 1.05fr auto 1fr;
                 align-items: start;
                 margin-bottom: 14px;
                 font-size: 12px;
                 padding: 10px 0;
                 border-bottom: 1px solid #ddd;
-                gap: 8px;
+                gap: 12px;
             }
-            .a4-meta .left { line-height: 1.8; }
+            .a4-meta .left,
+            .a4-meta .right {
+                min-width: 0;
+            }
+            .a4-meta .right {
+                padding-left: 6px;
+            }
             .a4-meta .center-label {
                 text-align: center;
-                font-size: 18px;
+                font-size: 16px;
                 font-weight: 800;
-                letter-spacing: 5px;
+                letter-spacing: 4px;
                 color: #111;
-                padding: 0 20px;
+                padding: 2px 16px;
+                white-space: nowrap;
                 border-left: 1px solid #ddd;
                 border-right: 1px solid #ddd;
             }
-            .a4-meta .right { text-align: right; line-height: 1.8; }
-            .a4-meta strong { color: #000; }
+            .a4-kv-table {
+                width: 100%;
+                border-collapse: collapse;
+            }
+            .a4-kv-table td {
+                padding: 2.5px 0;
+                vertical-align: top;
+                line-height: 1.45;
+                font-size: 12px;
+            }
+            .a4-kv-key {
+                width: 1%;
+                white-space: nowrap;
+                font-weight: 700;
+                color: #000;
+                padding-right: 6px !important;
+            }
+            .a4-kv-sep {
+                width: 10px;
+                white-space: nowrap;
+                font-weight: 700;
+                color: #000;
+                text-align: center;
+                padding-right: 6px !important;
+            }
+            .a4-kv-val {
+                color: #222;
+                text-align: left;
+                word-break: break-word;
+            }
+            .a4-kv-compact td {
+                padding: 1.5px 0;
+                font-size: 11px;
+                color: #475569;
+                line-height: 1.45;
+            }
+            .a4-kv-compact .a4-kv-key,
+            .a4-kv-compact .a4-kv-sep {
+                color: #334155;
+            }
             .a4-table {
                 width: 100%;
                 border-collapse: collapse;
@@ -2269,6 +2314,20 @@ function showBillPreview(bill, items) {
                 text-align: right;
             }
             @media screen and (max-width: 640px) {
+                .a4-meta {
+                    grid-template-columns: 1fr;
+                }
+                .a4-meta .center-label {
+                    order: -1;
+                    border-left: none;
+                    border-right: none;
+                    border-bottom: 1px solid #ddd;
+                    padding: 0 0 8px 0;
+                    margin-bottom: 4px;
+                }
+                .a4-meta .right {
+                    padding-left: 0;
+                }
                 .a4-summary-table,
                 .a4-summary-table tbody,
                 .a4-summary-table tr,
@@ -2287,6 +2346,20 @@ function showBillPreview(bill, items) {
                     border-top: 1px solid #cbd5e1 !important;
                     border-bottom: 1.5px solid #334155 !important;
                 }
+            }
+            .receipt-a4.pdf-exporting .a4-meta {
+                grid-template-columns: 1.05fr auto 1fr !important;
+            }
+            .receipt-a4.pdf-exporting .a4-meta .center-label {
+                order: 0 !important;
+                border-left: 1px solid #ddd !important;
+                border-right: 1px solid #ddd !important;
+                border-bottom: none !important;
+                padding: 2px 16px !important;
+                margin-bottom: 0 !important;
+            }
+            .receipt-a4.pdf-exporting .a4-meta .right {
+                padding-left: 6px !important;
             }
             .receipt-a4.pdf-exporting .a4-summary-table {
                 display: table !important;
@@ -2381,6 +2454,21 @@ function showBillPreview(bill, items) {
                     page-break-inside: avoid !important;
                     break-inside: avoid !important;
                 }
+                .a4-meta {
+                    display: grid !important;
+                    grid-template-columns: 1.05fr auto 1fr !important;
+                }
+                .a4-meta .center-label {
+                    order: 0 !important;
+                    border-left: 1px solid #ddd !important;
+                    border-right: 1px solid #ddd !important;
+                    border-bottom: none !important;
+                    padding: 2px 16px !important;
+                    margin-bottom: 0 !important;
+                }
+                .a4-meta .right {
+                    padding-left: 6px !important;
+                }
                 .a4-summary-table, .a4-footer {
                     page-break-inside: avoid !important;
                     break-inside: avoid !important;
@@ -2427,20 +2515,28 @@ function showBillPreview(bill, items) {
 
             <div class="a4-meta">
                 <div class="left">
-                    <strong>Invoice No:</strong> ${billDisplay}<br>
-                    <strong>Payment Mode:</strong> ${bill.payment_mode}<br>
-                    <strong>Place of Supply:</strong> ${supplyInfo.placeOfSupplyLabel}<br>
-                    <strong>Tax Regime:</strong> ${supplyInfo.isInterState ? 'Inter-State (IGST)' : 'Intra-State (CGST + SGST)'}<br>
-                    ${bill.customer_name ? `<strong>Customer:</strong> ${bill.customer_name}<br>` : ''}
-                    ${bill.customer_phone ? `<strong>Phone:</strong> ${bill.customer_phone}<br>` : ''}
-                    ${bill.customer_gstin ? `<strong>Customer GSTIN:</strong> ${bill.customer_gstin}<br>` : ''}
+                    <table class="a4-kv-table">
+                        <tbody>
+                            <tr><td class="a4-kv-key">Invoice No</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${billDisplay}</td></tr>
+                            <tr><td class="a4-kv-key">Payment Mode</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${bill.payment_mode}</td></tr>
+                            <tr><td class="a4-kv-key">Place of Supply</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${supplyInfo.placeOfSupplyLabel}</td></tr>
+                            <tr><td class="a4-kv-key">Tax Regime</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${supplyInfo.isInterState ? 'Inter-State (IGST)' : 'Intra-State (CGST + SGST)'}</td></tr>
+                            ${bill.customer_name ? `<tr><td class="a4-kv-key">Customer</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${bill.customer_name}</td></tr>` : ''}
+                            ${bill.customer_phone ? `<tr><td class="a4-kv-key">Phone</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${bill.customer_phone}</td></tr>` : ''}
+                            ${bill.customer_gstin ? `<tr><td class="a4-kv-key">Customer GSTIN</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${bill.customer_gstin}</td></tr>` : ''}
+                        </tbody>
+                    </table>
                 </div>
                 <div class="center-label">TAX INVOICE</div>
                 <div class="right">
-                    <strong>Date:</strong> ${dateStr}<br>
-                    <strong>Time:</strong> ${timeStr}<br>
-                    <strong>Billed By:</strong> ${billedByName}
-                    ${bill.customer_address ? `<div style="margin-top: 4px; white-space: pre-wrap; font-size: 0.9em; line-height: 1.3;"><strong>Cust. Address:</strong><br>${bill.customer_address}</div>` : ''}
+                    <table class="a4-kv-table">
+                        <tbody>
+                            <tr><td class="a4-kv-key">Date</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${dateStr}</td></tr>
+                            <tr><td class="a4-kv-key">Time</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${timeStr}</td></tr>
+                            <tr><td class="a4-kv-key">Billed By</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${billedByName}</td></tr>
+                            ${bill.customer_address ? `<tr><td class="a4-kv-key">Cust. Address</td><td class="a4-kv-sep">:</td><td class="a4-kv-val" style="white-space: pre-wrap;">${bill.customer_address}</td></tr>` : ''}
+                        </tbody>
+                    </table>
                 </div>
             </div>
 
@@ -2543,9 +2639,13 @@ function showBillPreview(bill, items) {
                 <tbody>
                     <tr>
                         <td class="a4-summary-left a4-meta-cell">
-                            <div><strong>Supplier:</strong> ${storeName}</div>
-                            <div><strong>GSTIN:</strong> ${storeGstin}</div>
-                            <div><strong>Declaration:</strong> Goods once sold will be subject to Hyderabad jurisdiction. E. &amp; O.E.</div>
+                            <table class="a4-kv-table a4-kv-compact">
+                                <tbody>
+                                    <tr><td class="a4-kv-key">Supplier</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${storeName}</td></tr>
+                                    <tr><td class="a4-kv-key">GSTIN</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${storeGstin}</td></tr>
+                                    <tr><td class="a4-kv-key">Declaration</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">Goods once sold will be subject to Hyderabad jurisdiction. E. &amp; O.E.</td></tr>
+                                </tbody>
+                            </table>
                         </td>
                         <td class="a4-summary-right a4-tax-cell">
                             ${taxRowsHtml}
