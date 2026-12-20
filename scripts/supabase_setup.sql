@@ -81,6 +81,8 @@ CREATE TABLE IF NOT EXISTS public.bills (
     customer_gstin text,
     customer_address text,
     place_of_supply text DEFAULT '36',
+    gst_type text DEFAULT 'CGST_SGST',
+    bill_title text DEFAULT 'TAX INVOICE',
     is_undone boolean DEFAULT false,
     undo_notes text,
     created_at timestamptz DEFAULT now()
