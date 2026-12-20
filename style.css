@@ -625,11 +625,19 @@ body {
     align-items: center;
 }
 
+.discount-section label {
+    white-space: nowrap;
+}
+
 .discount-section select,
 .discount-section input {
     padding: 0.3rem;
     border: 1px solid var(--border-color);
     border-radius: 4px;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.875rem;
 }
 
 .payment-mode {

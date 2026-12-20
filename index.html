@@ -789,16 +789,8 @@
                             <div>GSTIN: <strong>36AADCW8579J1ZJ</strong> • State: <strong>36 - Telangana</strong></div>
                         </div>
                         <div class="summary-row">
-                            <span>Subtotal (MRP)</span>
+                            <span>Subtotal</span>
                             <span id="bill-subtotal">₹0.00</span>
-                        </div>
-                        <div class="summary-row" style="font-size: 0.82rem; color: var(--text-secondary);">
-                            <span>Taxable Value</span>
-                            <span id="bill-taxable">₹0.00</span>
-                        </div>
-                        <div class="summary-row" id="bill-tax-breakdown-row" style="font-size: 0.82rem; color: var(--text-secondary);">
-                            <span id="bill-tax-label">CGST (2.5%) + SGST (2.5%)</span>
-                            <span id="bill-tax-amount">₹0.00</span>
                         </div>
 
                         <div class="discount-section">
@@ -810,6 +802,20 @@
                             </select>
                             <input type="number" id="discount-value" class="hidden" placeholder="Value"
                                 oninput="calculateTotals()">
+                        </div>
+
+                        <div class="discount-section">
+                            <label for="gst-type">GST Type</label>
+                            <select id="gst-type" onchange="handleGstTypeChange()">
+                                <option value="CGST_SGST">CGST &amp; SGST (2.5% &amp; 2.5%)</option>
+                                <option value="IGST">IGST (5%)</option>
+                            </select>
+                        </div>
+
+                        <div class="discount-section">
+                            <label for="bill-title">Bill Title</label>
+                            <input type="text" id="bill-title" value="TAX INVOICE" placeholder="TAX INVOICE"
+                                style="flex: 1; min-width: 0;">
                         </div>
 
                         <div class="summary-row total">
@@ -835,7 +841,7 @@
                             <input type="text" id="customer-gstin" placeholder="Customer GSTIN (Optional)"
                                 oninput="handleCustomerGstinChange()"
                                 style="width: 100%; margin-bottom: 0.5rem; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 6px; font-family: inherit; text-transform: uppercase;">
-                            <select id="customer-state" onchange="calculateTotals()"
+                            <select id="customer-state" onchange="handleCustomerStateChange()"
                                 style="width: 100%; margin-bottom: 0.35rem; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 6px; font-family: inherit; font-size: 0.85rem; background: var(--bg-surface); color: var(--text-primary);">
                             </select>
                             <div id="gst-supply-indicator" style="font-size: 0.75rem; font-weight: 600; color: #059669; margin-bottom: 0.5rem;">
@@ -1524,7 +1530,18 @@
                     </div>
                     <div class="form-group" style="margin-bottom: 0;">
                         <label>Place of Supply (State)</label>
-                        <select id="edit-bill-customer-state" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 6px; font-family: inherit; background: var(--bg-surface); color: var(--text-primary);"></select>
+                        <select id="edit-bill-customer-state" onchange="handleEditCustomerStateChange()" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 6px; font-family: inherit; background: var(--bg-surface); color: var(--text-primary);"></select>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>GST Type</label>
+                        <select id="edit-bill-gst-type" style="width: 100%; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 6px; font-family: inherit; background: var(--bg-surface); color: var(--text-primary);">
+                            <option value="CGST_SGST">CGST &amp; SGST (2.5% &amp; 2.5%)</option>
+                            <option value="IGST">IGST (5%)</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Bill Title</label>
+                        <input type="text" id="edit-bill-title" value="TAX INVOICE" placeholder="TAX INVOICE">
                     </div>
                     <div class="form-group" style="margin-bottom: 0; grid-column: 1 / -1;">
                         <label>Customer Address</label>
