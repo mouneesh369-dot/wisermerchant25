@@ -60,6 +60,22 @@ function saveBillSupplyCode(billId, stateCode) {
     } catch (e) {}
 }
 
+function saveBillTaxMeta(billId, meta = {}) {
+    if (!billId) return;
+    if (meta.placeOfSupplyCode) {
+        saveBillSupplyCode(billId, meta.placeOfSupplyCode);
+    }
+    try {
+        const map = JSON.parse(localStorage.getItem('wiser_bill_meta_map') || '{}');
+        map[billId] = {
+            ...(map[billId] || {}),
+            ...(meta.gstType ? { gstType: meta.gstType } : {}),
+            ...(meta.billTitle ? { billTitle: meta.billTitle } : {})
+        };
+        localStorage.setItem('wiser_bill_meta_map', JSON.stringify(map));
+    } catch (e) {}
+}
+
 function getBillSupplyCode(bill) {
     if (!bill) return COMPANY_CONFIG ? COMPANY_CONFIG.stateCode : '36';
     if (bill.place_of_supply && window.GST_STATE_CODES && GST_STATE_CODES[bill.place_of_supply]) {
@@ -73,6 +89,24 @@ function getBillSupplyCode(bill) {
     } catch (e) {}
     return (window.extractStateCodeFromGstin && extractStateCodeFromGstin(bill.customer_gstin))
         || (COMPANY_CONFIG ? COMPANY_CONFIG.stateCode : '36');
+}
+
+function resolveBillTaxMeta(bill, supplyInfo) {
+    let savedMeta = {};
+    try {
+        const map = JSON.parse(localStorage.getItem('wiser_bill_meta_map') || '{}');
+        if (bill && bill.id && map[bill.id]) savedMeta = map[bill.id];
+    } catch (e) {}
+
+    const rawGst = (bill && bill.gst_type) || savedMeta.gstType || (supplyInfo && supplyInfo.taxType) || 'CGST_SGST';
+    const gstType = rawGst === 'IGST' ? 'IGST' : 'CGST_SGST';
+    const rawTitle = (bill && bill.bill_title) || savedMeta.billTitle || 'TAX INVOICE';
+    const billTitle = String(rawTitle).trim() || 'TAX INVOICE';
+    return {
+        gstType,
+        isInterState: gstType === 'IGST',
+        billTitle
+    };
 }
 
 function numberToIndianWords(num) {
@@ -1601,6 +1635,13 @@ function removeFromCart(index) {
     renderCart();
 }
 
+function syncGstTypeFromSupply(customerGstin, stateCode, gstSelectId = 'gst-type') {
+    const gstEl = document.getElementById(gstSelectId);
+    if (!gstEl || !window.resolveGstSupplyInfo) return;
+    const supplyInfo = resolveGstSupplyInfo(customerGstin, stateCode);
+    gstEl.value = supplyInfo.isInterState ? 'IGST' : 'CGST_SGST';
+}
+
 function handleCustomerGstinChange() {
     const gstinEl = document.getElementById('customer-gstin');
     const stateEl = document.getElementById('customer-state');
@@ -1610,9 +1651,23 @@ function handleCustomerGstinChange() {
             stateEl.value = code;
         }
     }
+    syncGstTypeFromSupply(gstinEl?.value || '', stateEl?.value || '36', 'gst-type');
     calculateTotals();
 }
 window.handleCustomerGstinChange = handleCustomerGstinChange;
+
+function handleCustomerStateChange() {
+    const gstinEl = document.getElementById('customer-gstin');
+    const stateEl = document.getElementById('customer-state');
+    syncGstTypeFromSupply(gstinEl?.value || '', stateEl?.value || '36', 'gst-type');
+    calculateTotals();
+}
+window.handleCustomerStateChange = handleCustomerStateChange;
+
+function handleGstTypeChange() {
+    calculateTotals();
+}
+window.handleGstTypeChange = handleGstTypeChange;
 
 function calculateTotals() {
     const subtotal = appState.cart.reduce((sum, item) => sum + (getItemUnitPrice(item) * item.qty), 0);
@@ -1637,6 +1692,10 @@ function calculateTotals() {
         ? resolveGstSupplyInfo(customerGstin, selectedState)
         : { isInterState: false, placeOfSupplyLabel: '36 - Telangana' };
 
+    const gstSelectEl = document.getElementById('gst-type');
+    const selectedGstType = gstSelectEl ? gstSelectEl.value : (supplyInfo.isInterState ? 'IGST' : 'CGST_SGST');
+    const isIgst = selectedGstType === 'IGST';
+
     const taxable = final / 1.05;
     const totalTax = final - taxable;
 
@@ -1648,13 +1707,13 @@ function calculateTotals() {
 
     if (taxableEl) taxableEl.textContent = `₹${taxable.toFixed(2)}`;
     if (taxLabelEl) {
-        taxLabelEl.textContent = supplyInfo.isInterState
+        taxLabelEl.textContent = isIgst
             ? 'IGST (5%)'
             : 'CGST (2.5%) + SGST (2.5%)';
     }
     if (taxAmtEl) taxAmtEl.textContent = `₹${totalTax.toFixed(2)}`;
     if (indicatorEl) {
-        if (supplyInfo.isInterState) {
+        if (isIgst) {
             indicatorEl.style.color = '#2563eb';
             indicatorEl.textContent = `Inter-State (${supplyInfo.placeOfSupplyLabel}): IGST 5%`;
         } else {
@@ -1704,7 +1763,9 @@ async function generateBill() {
     const customerStateCode = document.getElementById('customer-state')?.value || '36';
     const supplyInfo = window.resolveGstSupplyInfo
         ? resolveGstSupplyInfo(customerGstin, customerStateCode)
-        : { placeOfSupplyCode: '36' };
+        : { placeOfSupplyCode: '36', isInterState: false };
+    const gstType = document.getElementById('gst-type')?.value || (supplyInfo.isInterState ? 'IGST' : 'CGST_SGST');
+    const billTitle = (document.getElementById('bill-title')?.value || '').trim() || 'TAX INVOICE';
     const customerAddress = (document.getElementById('customer-address')?.value || '').trim();
 
     // Generate Invoice Number: Continuous sequence INV-0405, INV-0406...
@@ -1775,6 +1836,8 @@ async function generateBill() {
         customer_gstin: customerGstin,
         customer_address: customerAddress,
         place_of_supply: supplyInfo.placeOfSupplyCode,
+        gst_type: gstType,
+        bill_title: billTitle,
         bill_number: billNumber,
         tenant_id: authState.owner.tenant_id,
         created_by: authState.owner.id
@@ -1786,10 +1849,18 @@ async function generateBill() {
         .select()
         .single();
 
-    if (billError && billError.message && (billError.message.includes('customer_address') || billError.message.includes('customer_gstin') || billError.message.includes('place_of_supply'))) {
+    if (billError && billError.message && (
+        billError.message.includes('customer_address') ||
+        billError.message.includes('customer_gstin') ||
+        billError.message.includes('place_of_supply') ||
+        billError.message.includes('gst_type') ||
+        billError.message.includes('bill_title')
+    )) {
         if (billError.message.includes('customer_address')) delete billPayload.customer_address;
         if (billError.message.includes('customer_gstin')) delete billPayload.customer_gstin;
         if (billError.message.includes('place_of_supply')) delete billPayload.place_of_supply;
+        if (billError.message.includes('gst_type')) delete billPayload.gst_type;
+        if (billError.message.includes('bill_title')) delete billPayload.bill_title;
         const res = await supabase.from('bills').insert([billPayload]).select().single();
         billData = res.data;
         billError = res.error;
@@ -1797,6 +1868,8 @@ async function generateBill() {
             billData.customer_gstin = customerGstin;
             billData.customer_address = customerAddress;
             billData.place_of_supply = supplyInfo.placeOfSupplyCode;
+            billData.gst_type = gstType;
+            billData.bill_title = billTitle;
         }
     }
 
@@ -1807,7 +1880,13 @@ async function generateBill() {
 
     if (billData) {
         billData.place_of_supply = supplyInfo.placeOfSupplyCode;
-        saveBillSupplyCode(billData.id, supplyInfo.placeOfSupplyCode);
+        billData.gst_type = gstType;
+        billData.bill_title = billTitle;
+        saveBillTaxMeta(billData.id, {
+            placeOfSupplyCode: supplyInfo.placeOfSupplyCode,
+            gstType,
+            billTitle
+        });
     }
 
     const billId = billData.id;
@@ -1968,7 +2047,15 @@ function showBillPreview(bill, items) {
     const savedStateCode = getBillSupplyCode(bill);
     const supplyInfo = window.resolveGstSupplyInfo
         ? resolveGstSupplyInfo(bill.customer_gstin, savedStateCode)
-        : { isInterState: false, placeOfSupplyLabel: '36 - Telangana', placeOfSupplyCode: '36', placeOfSupplyName: 'Telangana' };
+        : { isInterState: false, placeOfSupplyLabel: '36 - Telangana', placeOfSupplyCode: '36', placeOfSupplyName: 'Telangana', taxType: 'CGST_SGST' };
+    const billTaxMeta = resolveBillTaxMeta(bill, supplyInfo);
+    const isInterState = billTaxMeta.isInterState;
+    const safeBillTitle = (billTaxMeta.billTitle || 'TAX INVOICE').replace(/[&<>"]/g, c => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;'
+    }[c]));
 
     const date = new Date(bill.created_at);
     const dateStr = date.toLocaleDateString('en-IN');
@@ -2004,7 +2091,7 @@ function showBillPreview(bill, items) {
                 : '';
 
             let taxCells = '';
-            if (supplyInfo.isInterState) {
+            if (isInterState) {
                 const igstAmt = baseRate * 0.05 * qty;
                 totalIgst += igstAmt;
                 taxCells = `<td style="text-align:right;width:${hasFreeItems ? 110 : 120}px;">${igstAmt.toFixed(2)}</td>`;
@@ -2039,7 +2126,7 @@ function showBillPreview(bill, items) {
         const amountInWords = numberToIndianWords(finalAmount);
 
         let taxRowsHtml = `<div class="a4-totals-row"><span>Total Taxable Amount</span><span>₹${totalBaseAmount.toFixed(2)}</span></div>`;
-        if (supplyInfo.isInterState) {
+        if (isInterState) {
             taxRowsHtml += `<div class="a4-totals-row"><span>IGST (5%)</span><span>₹${totalIgst.toFixed(2)}</span></div>`;
         } else {
             taxRowsHtml += `
@@ -2520,14 +2607,14 @@ function showBillPreview(bill, items) {
                             <tr><td class="a4-kv-key">Invoice No</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${billDisplay}</td></tr>
                             <tr><td class="a4-kv-key">Payment Mode</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${bill.payment_mode}</td></tr>
                             <tr><td class="a4-kv-key">Place of Supply</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${supplyInfo.placeOfSupplyLabel}</td></tr>
-                            <tr><td class="a4-kv-key">Tax Regime</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${supplyInfo.isInterState ? 'Inter-State (IGST)' : 'Intra-State (CGST + SGST)'}</td></tr>
+                            <tr><td class="a4-kv-key">Tax Regime</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${isInterState ? 'Inter-State (IGST)' : 'Intra-State (CGST + SGST)'}</td></tr>
                             ${bill.customer_name ? `<tr><td class="a4-kv-key">Customer</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${bill.customer_name}</td></tr>` : ''}
                             ${bill.customer_phone ? `<tr><td class="a4-kv-key">Phone</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${bill.customer_phone}</td></tr>` : ''}
                             ${bill.customer_gstin ? `<tr><td class="a4-kv-key">Customer GSTIN</td><td class="a4-kv-sep">:</td><td class="a4-kv-val">${bill.customer_gstin}</td></tr>` : ''}
                         </tbody>
                     </table>
                 </div>
-                <div class="center-label">TAX INVOICE</div>
+                <div class="center-label">${safeBillTitle}</div>
                 <div class="right">
                     <table class="a4-kv-table">
                         <tbody>
@@ -2541,7 +2628,7 @@ function showBillPreview(bill, items) {
             </div>
 
             <table class="a4-table">
-                ${supplyInfo.isInterState ? (hasFreeItems ? `
+                ${isInterState ? (hasFreeItems ? `
                 <colgroup>
                     <col style="width:36px;">
                     <col style="width:85px;">
@@ -2719,7 +2806,7 @@ function showBillPreview(bill, items) {
             <span>${taxable.toFixed(2)}</span>
           </div>
         `;
-        if (supplyInfo.isInterState) {
+        if (isInterState) {
             taxSummaryHtml += `
               <div class="row" style="font-size:10px;">
                 <span style="flex:1;">IGST (5%)</span>
@@ -2883,6 +2970,7 @@ function showBillPreview(bill, items) {
                    <div class="bold center" style="font-size: 11px; margin-top: 2px;">GSTIN: ${storeGstin}</div>
               </div>
               <div class="center" style="font-size: 10px; margin-bottom: 5px;">${storeAddress}</div>
+              <div class="bold center" style="font-size: 11px; letter-spacing: 1px; margin-bottom: 3px;">${safeBillTitle}</div>
               <div class="divider"></div>
 
               <div style="display: flex; justify-content: space-between; font-size: 11px;">
@@ -3024,9 +3112,11 @@ function closeBillPreview() {
     // Clear Cart and Reset UI
     appState.cart = [];
 
-    // Reset Discount Inputs
+    // Reset Discount, GST Type & Bill Title Inputs
     document.getElementById('discount-type').value = 'none';
     document.getElementById('discount-value').value = '';
+    if (document.getElementById('gst-type')) document.getElementById('gst-type').value = 'CGST_SGST';
+    if (document.getElementById('bill-title')) document.getElementById('bill-title').value = 'TAX INVOICE';
 
     // Reset Customer Inputs
     document.getElementById('customer-name').value = '';
@@ -5506,13 +5596,14 @@ async function exportSalesCSV() {
         const bNum = b.bill_number ? b.bill_number.replace(/"/g, '""') : "";
         const supplyInfo = window.resolveGstSupplyInfo
             ? resolveGstSupplyInfo(b.customer_gstin, getBillSupplyCode(b))
-            : { placeOfSupplyLabel: '36 - Telangana', isInterState: false };
+            : { placeOfSupplyLabel: '36 - Telangana', isInterState: false, taxType: 'CGST_SGST' };
+        const taxMeta = resolveBillTaxMeta(b, supplyInfo);
         const finalAmt = Number(b.final_amount || 0);
         const taxable = finalAmt / 1.05;
         const totalTax = finalAmt - taxable;
-        const cgst = supplyInfo.isInterState ? 0 : totalTax / 2;
-        const sgst = supplyInfo.isInterState ? 0 : totalTax / 2;
-        const igst = supplyInfo.isInterState ? totalTax : 0;
+        const cgst = taxMeta.isInterState ? 0 : totalTax / 2;
+        const sgst = taxMeta.isInterState ? 0 : totalTax / 2;
+        const igst = taxMeta.isInterState ? totalTax : 0;
 
         const row = [
             `"${bNum}"`,
@@ -5523,7 +5614,7 @@ async function exportSalesCSV() {
             `"${cPhone}"`,
             `"${cGstin}"`,
             `"${supplyInfo.placeOfSupplyLabel}"`,
-            `"${supplyInfo.isInterState ? 'IGST' : 'CGST+SGST'}"`,
+            `"${taxMeta.isInterState ? 'IGST' : 'CGST+SGST'}"`,
             cgst.toFixed(2),
             sgst.toFixed(2),
             igst.toFixed(2),
@@ -5850,6 +5941,12 @@ async function openEditBillModal(billId) {
             if (editStateEl.options.length === 0) populateGstStateDropdown('edit-bill-customer-state', '36');
             editStateEl.value = getBillSupplyCode(bill);
         }
+        const editSupplyInfo = window.resolveGstSupplyInfo
+            ? resolveGstSupplyInfo(bill.customer_gstin, getBillSupplyCode(bill))
+            : { taxType: 'CGST_SGST' };
+        const editMeta = resolveBillTaxMeta(bill, editSupplyInfo);
+        if (document.getElementById('edit-bill-gst-type')) document.getElementById('edit-bill-gst-type').value = editMeta.gstType;
+        if (document.getElementById('edit-bill-title')) document.getElementById('edit-bill-title').value = editMeta.billTitle;
         document.getElementById('edit-bill-customer-address').value = bill.customer_address || bill.customer_dress || '';
 
         const paymodeRadios = document.getElementsByName('edit-paymode');
@@ -6044,8 +6141,16 @@ function handleEditCustomerGstinChange() {
         const code = extractStateCodeFromGstin(gstinEl.value);
         if (code) stateEl.value = code;
     }
+    syncGstTypeFromSupply(gstinEl?.value || '', stateEl?.value || '36', 'edit-bill-gst-type');
 }
 window.handleEditCustomerGstinChange = handleEditCustomerGstinChange;
+
+function handleEditCustomerStateChange() {
+    const gstinEl = document.getElementById('edit-bill-customer-gstin');
+    const stateEl = document.getElementById('edit-bill-customer-state');
+    syncGstTypeFromSupply(gstinEl?.value || '', stateEl?.value || '36', 'edit-bill-gst-type');
+}
+window.handleEditCustomerStateChange = handleEditCustomerStateChange;
 
 document.getElementById('edit-bill-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -6088,7 +6193,9 @@ document.getElementById('edit-bill-form')?.addEventListener('submit', async (e) 
     const customerStateCode = document.getElementById('edit-bill-customer-state')?.value || '36';
     const supplyInfo = window.resolveGstSupplyInfo
         ? resolveGstSupplyInfo(customerGstin, customerStateCode)
-        : { placeOfSupplyCode: '36' };
+        : { placeOfSupplyCode: '36', isInterState: false };
+    const gstType = document.getElementById('edit-bill-gst-type')?.value || (supplyInfo.isInterState ? 'IGST' : 'CGST_SGST');
+    const billTitle = (document.getElementById('edit-bill-title')?.value || '').trim() || 'TAX INVOICE';
     const customerAddress = (document.getElementById('edit-bill-customer-address')?.value || '').trim();
 
     let editedDate = new Date();
@@ -6119,6 +6226,8 @@ document.getElementById('edit-bill-form')?.addEventListener('submit', async (e) 
         customer_gstin: customerGstin,
         customer_address: customerAddress,
         place_of_supply: supplyInfo.placeOfSupplyCode,
+        gst_type: gstType,
+        bill_title: billTitle,
         payment_mode: paymentMode,
         subtotal: subtotal,
         discount_type: discountType,
@@ -6131,10 +6240,18 @@ document.getElementById('edit-bill-form')?.addEventListener('submit', async (e) 
         .update(billPayload)
         .eq('id', billId);
 
-    if (updateError && updateError.message && (updateError.message.includes('customer_address') || updateError.message.includes('customer_gstin') || updateError.message.includes('place_of_supply'))) {
+    if (updateError && updateError.message && (
+        updateError.message.includes('customer_address') ||
+        updateError.message.includes('customer_gstin') ||
+        updateError.message.includes('place_of_supply') ||
+        updateError.message.includes('gst_type') ||
+        updateError.message.includes('bill_title')
+    )) {
         if (updateError.message.includes('customer_address')) delete billPayload.customer_address;
         if (updateError.message.includes('customer_gstin')) delete billPayload.customer_gstin;
         if (updateError.message.includes('place_of_supply')) delete billPayload.place_of_supply;
+        if (updateError.message.includes('gst_type')) delete billPayload.gst_type;
+        if (updateError.message.includes('bill_title')) delete billPayload.bill_title;
         const res = await supabase.from('bills').update(billPayload).eq('id', billId);
         updateError = res.error;
     }
@@ -6144,7 +6261,11 @@ document.getElementById('edit-bill-form')?.addEventListener('submit', async (e) 
         return;
     }
 
-    saveBillSupplyCode(billId, supplyInfo.placeOfSupplyCode);
+    saveBillTaxMeta(billId, {
+        placeOfSupplyCode: supplyInfo.placeOfSupplyCode,
+        gstType,
+        billTitle
+    });
 
     // If bill number changed, also update any corresponding ledger transaction notes
     if (oldBillNumber && oldBillNumber !== billNumber) {
